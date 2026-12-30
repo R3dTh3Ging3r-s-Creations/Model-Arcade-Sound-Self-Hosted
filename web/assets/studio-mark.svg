@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-labelledby="title">
+  <title id="title">Model Arcade: Sound &amp; Music</title>
+  <style>
+    .tile { fill: #10262c; stroke: #f7efdf; }
+    .wave { fill: none; stroke: #f0a16b; }
+    @media (prefers-color-scheme: light) {
+      .tile { fill: #faf6ed; stroke: #132c33; }
+      .wave { stroke: #a03b19; }
+    }
+    @media (forced-colors: active) {
+      .tile { fill: Canvas; stroke: CanvasText; }
+      .wave { stroke: CanvasText; }
+    }
+  </style>
+  <rect class="tile" x="1" y="1" width="30" height="30" rx="6" stroke-width="2"/>
+  <path class="wave" d="M8 15v2m4-6v10m4-13v16m4-13v10m4-6v2" stroke-width="2" stroke-linecap="round"/>
+</svg>

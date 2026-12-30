@@ -1,0 +1,8 @@
+{
+  "command": "python3",
+  "args": ["-m", "experiments.studio_mcp"],
+  "cwd": "/absolute/path/to/Model-Arcade-Sound-Self-Hosted",
+  "env": {
+    "STUDIO_API_ORIGIN": "http://127.0.0.1:8765"
+  }
+}
