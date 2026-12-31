@@ -1,18 +1,69 @@
 """Local single-user entry point. No remote listeners or implicit model downloads."""
 import argparse
 import fcntl
+import io
 import json
 import os
 from pathlib import Path
 import secrets
+import subprocess
 import threading
+import wave
 
 from . import local_renderer
+from .ace_runtime import AceRuntime
+from .domain import MODEL, render
 from .integration_keys import IntegrationKeys, SCOPES, DEFAULT_SCOPES
 
 
+def _load_renderers(args):
+    if args.stable_audio:
+        if args.check_renderers:
+            print(f"Loading Stable Audio Open on {args.device} from local files.", flush=True)
+        local_renderer.configure(args.stable_audio, args.device)
+    if args.ace_cpu or args.ace_xl_gpu is not None:
+        if args.check_renderers:
+            print("Verifying the ACE-Step device and pinned bundle.", flush=True)
+        return AceRuntime.verified(gpu_index=args.ace_xl_gpu)
+    return None
+
+
+def _check_renderers(args, parser):
+    """Use startup's model checks without opening the store or claiming work."""
+    if not args.stable_audio:
+        wav = render(dict(model=MODEL, kind="music", mode="instrumental",
+                          prompt="Minor 96 bpm", duration=1, seed=42))
+        with wave.open(io.BytesIO(wav)) as clip:
+            frames = clip.readframes(24000)
+            if (clip.getparams()[:4] != (1, 2, 24000, 24000)
+                    or len(frames) != 48000 or not any(frames)):
+                parser.error("Local synthesizer returned invalid audio")
+        print("Local synthesizer passed a one-second in-memory audio check.", flush=True)
+
+    if args.ace_cpu or args.ace_xl_gpu is not None:
+        for tool in ("systemctl", "systemd-run", "ffmpeg", "ffprobe", "env", "python3"):
+            path = Path("/usr/bin") / tool
+            if not path.is_file() or not os.access(path, os.X_OK):
+                parser.error(f"ACE-Step needs an executable {path}")
+        try:
+            subprocess.run(["/usr/bin/systemctl", "--user", "show", "--property=Version"],
+                           timeout=5, check=True, capture_output=True)
+        except (OSError, subprocess.SubprocessError):
+            parser.error("ACE-Step could not reach the systemd user manager")
+    try:
+        ace = _load_renderers(args)
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError, TypeError,
+            AttributeError, subprocess.SubprocessError):
+        parser.error("Renderer check failed. Check local model files, dependencies and device settings.")
+    if args.stable_audio:
+        print(f"Stable Audio Open loaded on {args.device}.")
+    if ace:
+        print(f"ACE-Step profile {ace.model} passed startup verification.")
+    print("Renderer checks complete. No jobs submitted or recovered.")
+
+
 def main():
-    from .http import make_server, run_one, Store, AceRuntime, run_ace_once
+    from .http import make_server, run_one, Store, run_ace_once
     from .worker_lanes import running_worker_lanes, worker_lanes
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=Path.home()/".local/share/model-arcade-sound")
@@ -23,9 +74,11 @@ def main():
     parser.add_argument("--ace-xl-gpu", type=int, choices=(0, 1))
     parser.add_argument("--tokens", type=Path, help="Advanced owner-only browser token JSON")
     parser.add_argument("--db", type=Path, help="Advanced database path paired with --tokens")
-    keys_group = parser.add_mutually_exclusive_group()
-    keys_group.add_argument("--issue-mcp-key", action="store_true")
-    keys_group.add_argument("--revoke-mcp-key", metavar="ID")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--issue-mcp-key", action="store_true")
+    actions.add_argument("--revoke-mcp-key", metavar="ID")
+    actions.add_argument("--check-renderers", action="store_true",
+                         help="Check the selected renderers and exit without opening Studio data")
     parser.add_argument("--all-scopes", action="store_true", help="Allow project and library writes, cancellation and advanced generation tools")
     args = parser.parse_args()
     os.umask(0o077)
@@ -33,6 +86,10 @@ def main():
         parser.error("--db and --tokens must be supplied together")
     if args.ace_cpu and args.ace_xl_gpu is not None:
         parser.error("Use one ACE bundle per installation")
+    if args.check_renderers:
+        if args.device == "cuda" and not args.stable_audio:
+            parser.error("--device cuda requires --stable-audio. Use --ace-xl-gpu for ACE-Step.")
+        return _check_renderers(args, parser)
     data = (args.db.parent if args.db else args.data).expanduser().absolute()
     if data.resolve().is_relative_to(Path(__file__).resolve().parents[1]):
         parser.error("Use a private data directory outside the checkout")
@@ -72,11 +129,7 @@ def main():
         parser.error("Missing or invalid private browser credential")
     with Path(str(db)+".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if args.stable_audio:
-            local_renderer.configure(args.stable_audio, args.device)
-        ace = None
-        if args.ace_cpu or args.ace_xl_gpu is not None:
-            ace = AceRuntime.verified(gpu_index=args.ace_xl_gpu)
+        ace = _load_renderers(args)
         store = Store(db)
         store.recover()
         if ace:

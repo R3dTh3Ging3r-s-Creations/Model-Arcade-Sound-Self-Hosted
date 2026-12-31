@@ -27,6 +27,18 @@ The server listens only on `127.0.0.1`. It is intended for one user on one machi
 
 Wait for active jobs to finish, then press **Ctrl+C** before backing up the entire data directory. Keep backups private. To update, run `git pull --ff-only` from the checkout and restart with the same options. Use a separate data directory when switching renderers so queued jobs and their settings stay together.
 
+## Check renderers after maintenance
+
+After updating drivers, system packages or models, run `python3 launch.py --check-renderers` before starting the studio. Pass the same renderer options you normally use. For example, use `python3 launch.py --check-renderers --ace-xl-gpu 0` for an installed ACE-Step XL bundle on GPU 0.
+
+The check exits before opening the data directory, recovering jobs, changing credentials or starting a server. It checks the selected renderers as follows.
+
+- The local synthesizer produces a one-second WAV in memory and checks its format and audio signal.
+- With `--stable-audio`, the check loads the local pipeline on your selected device. Allow enough memory for the model.
+- With an ACE-Step option, the check verifies the required programs, systemd user manager, pinned bundle and selected GPU when applicable.
+
+The AI checks stop before inference. If a check fails, review the indicated renderer and its dependencies before restarting. After a successful check, start the studio normally and try a short take.
+
 ## Optional AI rendering
 
 The app ships without weights, third-party executables or sample recordings. Check each provider's terms before using a model. These integrations are experimental. The default synthesizer, API, browser, restart and bundle validation have been tested. The optional AI paths have not undergone an end-to-end inference test in this edition.
@@ -69,6 +81,14 @@ Supply the exact files in a flat input folder. The installer verifies and copies
 
 The default key permits generation, status and audio downloads. Use `--issue-mcp-key --all-scopes` only for trusted clients that need additional access such as library writes or cancellation. Some tools require a specific engine or export capability. Batch retry is only available for eligible batch takes. The default renderer supports single takes and WAV export.
 
+### If a connection drops
+
+The adapter retries a timed-out or disconnected `get_job_status` once on a fresh connection. It never automatically repeats a submission or other write.
+
+- If you have a job ID, keep polling that ID. A timeout can occur while the renderer is still working.
+- If a submission response was lost, repeat the exact same recipe and idempotency key through the same integration to retrieve the original job if it was accepted.
+- If a single take has reached `failed`, use a new idempotency key only when you intend to start a new take.
+
 ## Tests
 
 From the repository root, with no models required, run
@@ -79,7 +99,7 @@ python3 -m unittest discover -s experiments/studio_mcp
 python3 tests/smoke_restart.py
 ```
 
-The tests use temporary data and loopback ports. The restart test checks the job, library membership and saved edit across two server processes.
+The tests use temporary data and loopback ports. They cover two consecutive music takes, WAV downloads, interrupted status reads and renderer checks. The restart test checks the job, library membership and saved edit across two server processes.
 
 ## License
 

@@ -241,7 +241,21 @@ class Studio:
             conn.close()
 
     def request(self, method, path, payload=None, idempotency_key=None):
-        conn = self.connect(3)
+        # A busy renderer can stall the first status poll. Only this read is
+        # replayable. A missing response to a write leaves its outcome unknown.
+        status_read = method == "GET" and re.fullmatch(rf"/jobs/{IDENT}", path)
+        try:
+            try:
+                return self._request_once(method, path, payload, idempotency_key, timeout=3)
+            except (TimeoutError, ConnectionResetError, http.client.RemoteDisconnected):
+                if not status_read:
+                    raise
+                return self._request_once(method, path, payload, idempotency_key, timeout=10)
+        except (OSError, ValueError, http.client.HTTPException):
+            raise ToolError("Studio request failed.") from None
+
+    def _request_once(self, method, path, payload, idempotency_key, *, timeout):
+        conn = self.connect(timeout)
         headers = {"Authorization": "Bearer " + self.key, "Accept": "application/json"}
         if payload is not None:
             headers["Content-Type"] = "application/json"
@@ -281,8 +295,6 @@ class Studio:
             if not isinstance(result, dict):
                 raise ToolError("Studio returned an unexpected response.")
             return result
-        except (OSError, ValueError, http.client.HTTPException):
-            raise ToolError("Studio request failed.") from None
         finally:
             conn.close()
 

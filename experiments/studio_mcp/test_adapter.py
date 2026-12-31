@@ -4,6 +4,7 @@ import subprocess
 import sys
 import threading
 import unittest
+from unittest.mock import Mock, patch, call
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -26,6 +27,10 @@ class Fake(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(length)) if length else None
         self.server.calls.append((self.command, self.path, self.headers.get("Authorization"),
                                   self.headers.get("Idempotency-Key"), body))
+        if getattr(self.server, "drop_response", False):
+            self.server.drop_response = False
+            self.close_connection = True
+            return
         code = self.server.status
         default = ({"models": [{"id": "example", "modes": {"music": ["instrumental"]}, "path": "internal"}]}
                    if self.path.endswith("/capabilities") else JOB)
@@ -52,6 +57,48 @@ class AdapterTests(unittest.TestCase):
         self.fake.shutdown()
         self.thread.join()
         self.fake.server_close()
+
+    def test_interrupted_status_uses_one_fresh_connection(self):
+        first = Mock()
+        first.getresponse.side_effect = TimeoutError("private response")
+        real_connect = self.studio.connect
+        with patch.object(self.studio, "connect", side_effect=[first, real_connect(10)]) as connect:
+            result = self.studio.call("get_job_status", {"job_id": JOB["id"]})
+        self.assertEqual(result["status"], "queued")
+        self.assertEqual(connect.call_args_list, [call(3), call(10)])
+        first.close.assert_called_once()
+        self.assertEqual(len(self.fake.calls), 1)
+
+    def test_dropped_response_retries_only_the_same_status_read(self):
+        self.fake.drop_response = True
+        status = self.studio.call("get_job_status", {"job_id": JOB["id"]})
+        self.assertEqual(status["job_id"], JOB["id"])
+        self.assertEqual([c[:2] for c in self.fake.calls], [("GET", "/api/v1/jobs/" + JOB["id"])] * 2)
+
+        self.fake.calls.clear()
+        self.fake.drop_response = True
+        with self.assertRaisesRegex(ToolError, "^Studio request failed[.]$"):
+            self.studio.call("generate_sound", ARGS)
+        self.assertEqual([c[:2] for c in self.fake.calls], [("POST", "/api/v1/jobs")])
+
+    def test_status_failure_is_bounded_and_never_retries_writes(self):
+        for method, path, count in [("GET", "/jobs/abc", 2), ("GET", "/capabilities", 1),
+                                    ("GET", "/jobs/abc/artifact", 1), ("POST", "/jobs", 1),
+                                    ("POST", "/jobs/abc/cancel", 1), ("POST", "/batches", 1)]:
+            with self.subTest(method=method, path=path), patch.object(self.studio, "connect") as connect:
+                connect.return_value.request.side_effect = ConnectionResetError(KEY)
+                with self.assertRaisesRegex(ToolError, "^Studio request failed[.]$"):
+                    self.studio.request(method, path)
+                self.assertEqual(connect.call_count, count)
+                self.assertEqual(connect.return_value.close.call_count, count)
+
+    def test_status_denial_and_malformed_json_are_not_retried(self):
+        for status, payload in [(403, {}), (200, [])]:
+            self.fake.calls.clear()
+            self.fake.status, self.fake.payload = status, payload
+            with self.assertRaises(ToolError):
+                self.studio.call("get_job_status", {"job_id": JOB["id"]})
+            self.assertEqual(len(self.fake.calls), 1)
 
     def test_stdio_workflow(self):
         def msg(method, rid=None, params=None):
