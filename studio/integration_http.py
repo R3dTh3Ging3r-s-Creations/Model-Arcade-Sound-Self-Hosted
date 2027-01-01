@@ -27,7 +27,7 @@ _ROUTE = re.compile(r"/api/v1/jobs/([0-9a-f]{32})(/artifact)?")
 _MUTATION = re.compile(r"/api/v1/jobs/([0-9a-f]{32})/(cancel|retry|keep|add-to-project)")
 _WRITE_SCOPES = {"cancel": "generation:cancel", "retry": "generation:retry",
                  "keep": "library:write", "add-to-project": "project:write"}
-_MANAGEMENT_SCOPES = DEFAULT_SCOPES | set(_WRITE_SCOPES.values()) | {"generation:batch", "artifact:loop", "artifact:encode"}
+_MANAGEMENT_SCOPES = DEFAULT_SCOPES | set(_WRITE_SCOPES.values()) | {"generation:batch", "artifact:loop", "artifact:encode", "composer:write", "instruments:write"}
 _AUDIO_EXPORT = re.compile(r"/api/v1/jobs/([0-9a-f]{32})/(loop|encoded[.]mp3)")
 _KEY_ROUTE = re.compile(r"/api/v1/admin/keys/([0-9a-f]{32})/(rotate|revoke)")
 _KEY = re.compile(r"[A-Za-z0-9._-]{1,128}")
@@ -128,6 +128,52 @@ class AdmissionLimited(Exception):
         self.code = code
 
 
+def serve_composer(handler, store, owner, author, authorized, library_write=None, instrument_access=None):
+    from .composer import command, ScoreError
+
+    try:
+        body = _body(handler, maximum=1800000)
+        if not authorized():
+            return handler.error(403, "Composer access changed")
+        if isinstance(body,dict) and body.get("action") in ("import_audio","keep_mix"):
+            can_keep = library_write or authorized
+            if not can_keep():
+                return handler.error(403,"Library write access required")
+            result = command(store, owner, author, body, authorized=can_keep)
+        elif isinstance(body, dict) and (body.get("action") == "status" or str(body.get("action")).startswith("instrument_")):
+            result = command(store, owner, author, body, authorized=authorized,
+                             instrument_access=instrument_access)
+        else:
+            result = command(store, owner, author, body)
+        headers = {}
+        if body["action"] == "render":
+            from .composer_audio import levels
+
+            headers = levels(result)
+        if body["action"] in ("render", "bank", "transcribe", "source","instrument_preview","preview_clip","analyze","keep_mix","import_audio") and not authorized():
+            return handler.error(403, "Composer access changed during rendering")
+    except ScoreError as error:
+        return handler.error(error.status, str(error))
+    except (ValueError, TypeError, RecursionError, TimeoutError):
+        return handler.error(400, "Invalid Composer request")
+    except (OSError, sqlite3.Error, ImportError):
+        return handler.error(503, "Composer storage or audio runtime unavailable")
+    if isinstance(result, bytes):
+        midi = body["action"] == "midi"
+        extension = "mid" if midi else "wav"
+        try:
+            return handler.respond(
+                200,
+                result,
+                "audio/midi" if midi else "audio/wav",
+                Content_Disposition=f'attachment; filename="composer.{extension}"',
+                **headers,
+            )
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            return
+    return handler.respond(200, result)
+
+
 def limit_response(handler, exc):
     return handler.respond(429, {"error":str(exc) if isinstance(exc, QueueFull) else _BUSY,
                                  "code":exc.code})
@@ -151,11 +197,11 @@ def _metadata(info):
             "revoked_at": info.revoked_at}
 
 
-def _body(handler):
+def _body(handler, *, maximum=_MAX_BODY):
     lengths = handler.headers.get_all("Content-Length", [])
     types = handler.headers.get_all("Content-Type", [])
-    if (len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,6}", lengths[0])
-            or not 1 <= (size := int(lengths[0])) <= _MAX_BODY
+    if (len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,7}" if maximum>999999 else r"[0-9]{1,6}", lengths[0])
+            or not 1 <= (size := int(lengths[0])) <= maximum
             or types != ["application/json"] or handler.headers.get_all("Transfer-Encoding")):
         raise ValueError("Expected a bounded JSON request")
     data = handler.rfile.read(size)
@@ -213,7 +259,9 @@ class IntegrationHTTP:
         match = _ROUTE.fullmatch(path)
         mutation = _MUTATION.fullmatch(path)
         media_match = _AUDIO_EXPORT.fullmatch(path)
-        if method == "POST" and path == "/api/v1/jobs":
+        if method == "POST" and path == "/api/v1/composer":
+            scope = "artifact:download"
+        elif method == "POST" and path == "/api/v1/jobs":
             scope = "generation:create"
         elif method == "POST" and path == "/api/v1/batches":
             scope = "generation:batch"
@@ -231,6 +279,23 @@ class IntegrationHTTP:
         principal = self.keys.authenticate(auth[0][7:], scope) if len(auth) == 1 and auth[0].startswith("Bearer ") else None
         if principal is None:
             return handler.error(401, "Invalid or insufficient integration key")
+        if path == "/api/v1/composer":
+            writer = self.keys.authenticate(auth[0][7:], "composer:write")
+            if writer is None or writer.integration_id != principal.integration_id:
+                return handler.error(403, "Composer requires project editing and audio download access")
+
+            def current():
+                return all(
+                    self.keys.authenticate(auth[0][7:], scope) == principal
+                    for scope in ("composer:write", "artifact:download")
+                )
+
+            def library_access():
+                return current() and self.keys.authenticate(auth[0][7:],"library:write")==principal
+            def instrument_access():
+                return current() and self.keys.authenticate(auth[0][7:], "instruments:write") == principal
+            return serve_composer(handler, self.store, principal.owner_id, "MCP", current,
+                                  library_access, instrument_access)
         addressed = media_match or mutation or match
         if addressed is not None:
             with closing(self.store._connect()) as origin_db:
@@ -496,17 +561,10 @@ class IntegrationHTTP:
             return handler.error(409, _CONFLICT)
         return handler.respond(202, {"id": job["id"], "status": job["status"]})
 
-    def manage(self, handler):
-        if self.dedicated is not None:
-            handled,result=self.dedicated.manage(handler)
-            if handled:
-                return result
-        # The native account adapter checks session, same-origin and CSRF. API
-        # credentials, guests, and launcher tokens are not management sessions.
-        owner = (self.native.integration_owner(handler)
-                 if isinstance(handler.connection, SSLSocket) else None)
-        if owner is None:
-            return handler.error(403, "An active Studio member session is required")
+    def manage(self, handler, owner=None):
+        # The caller authenticates the local owner with the private browser token.
+        if owner != "local":
+            return handler.error(403, "Use the local Studio browser token")
         match = _KEY_ROUTE.fullmatch(handler.path)
         try:
             if handler.path == "/api/v1/admin/keys" and handler.command == "GET":

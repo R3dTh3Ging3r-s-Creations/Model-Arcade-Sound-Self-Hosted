@@ -1,4 +1,4 @@
-"""Owner-scoped integration credentials; deliberately not hooked to HTTP."""
+"""Owner-scoped integration credentials and revocation history."""
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -13,7 +13,7 @@ from time import time
 from typing import Callable, Iterable
 
 DEFAULT_SCOPES = frozenset({"generation:create", "generation:read", "artifact:download"})
-SCOPES = DEFAULT_SCOPES | {"generation:cancel", "generation:batch", "generation:retry", "artifact:loop", "artifact:encode", "library:write", "project:write"}
+SCOPES = DEFAULT_SCOPES | {"composer:write", "instruments:write", "generation:cancel", "generation:batch", "generation:retry", "artifact:loop", "artifact:encode", "library:write", "project:write"}
 MAX_TTL_SECONDS = 365 * 24 * 3600
 _TOKEN_RE = re.compile(r"ezs1\.([0-9a-f]{32})\.[A-Za-z0-9_-]{43}", re.ASCII)
 _STORE_SCHEMA = """

@@ -131,7 +131,15 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(server["title"], "Model Arcade: Sound & Music")
         self.assertEqual([tool["name"] for tool in results[2]["result"]["tools"]],
                          ["list_models", "generate_sound", "generate_recipe", "get_job_status",
-                          "save_to_library", "add_to_current_project", "retry_batch_take", "cancel_job", "render_loop", "download_mp3", "download_wav", "generate_batch"])
+                          "save_to_library", "add_to_current_project", "retry_batch_take", "cancel_job", "render_loop", "download_mp3", "download_wav", "generate_batch",
+                          "composer_list", "composer_create", "composer_get", "composer_edit",
+                          "composer_perform", "composer_chords", "composer_drums",
+                          "composer_humanize", "composer_repeat_section", "composer_undo", "composer_history", "composer_restore", "composer_render",
+                          "composer_midi", "composer_bank", "composer_transcribe", "composer_import_midi",
+                          "composer_bus", "composer_favorite", "composer_source", "composer_preview_clip",
+                          "composer_analyze", "composer_keep_mix", "composer_import_audio",
+                          "composer_add_audio", "composer_preset", "instrument_search", "instrument_details",
+                          "instrument_preview","instrument_install","instrument_status","instrument_remove","composer_status"])
         self.assertIn("example", results[3]["result"]["content"][0]["text"])
         self.assertEqual([json.loads(results[i]["result"]["content"][0]["text"])
                           for i in (4, 5, 6)], [{"job_id": JOB["id"], "status": "queued"}] * 3)

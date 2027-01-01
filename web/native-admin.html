@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en" data-studio-theme="forge">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio administration · Model Arcade: Sound &amp; Music</title>
+<link rel="icon" href="/studio-mark.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0f151e;--panel:#18212f;--field:#101925;--ink:#f0f4fa;--muted:#a8b8cc;--line:#314156;--accent:#ffb47e;--on:#261a16;--focus:#9cd7fe;--good:#76dfc4;--danger:#ff9e99}
+:root[data-studio-theme=labs-dark]{--bg:#10262c;--panel:#18343a;--field:#142e34;--muted:#b3cbc8;--line:#3e6066}
+:root[data-studio-theme=daylight]{color-scheme:light;--bg:#f3f1ea;--panel:#fffef9;--field:#f8f7f1;--ink:#1d2936;--muted:#4c6073;--line:#c8cdd1;--accent:#a23e18;--on:#fff;--focus:#176782;--good:#12685d;--danger:#a51d35}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,"Segoe UI",system-ui,sans-serif}
+header,header a,.between,.actions,.toolbar,.check{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
+header,.between{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding:.95rem max(4vw,calc((100% - 72rem)/2));background:var(--panel)}
+header a{text-decoration:none;font-weight:650}
+header a:last-child{font-size:.87rem;color:var(--muted)}
+a{color:var(--ink);text-underline-offset:.2em}
+a:hover{color:var(--good)}
+main,.wrap{width:min(92%,72rem);margin:0 auto;padding:clamp(1.4rem,4vw,3rem) 0 3.5rem}
+.eyebrow,legend,.kicker{font-size:.7rem;line-height:1.3;text-transform:uppercase;letter-spacing:.13em;font-weight:750;color:var(--accent)}
+h1,h2,h3,p,pre{margin:0}
+h1{font-size:clamp(1.95rem,4vw,2.85rem);line-height:1.14;letter-spacing:-.045em;margin:.38rem 0 .55rem}
+h2{font-size:1.13rem;letter-spacing:-.02em}
+h3{font-size:1rem}
+p,.muted,small{color:var(--muted)}
+p{max-width:72ch;margin:.3rem 0}
+small{display:block;font-size:.82rem;font-weight:400}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:clamp(1rem,2.1vw,1.55rem);min-width:0}
+.stack{display:grid;gap:1rem;align-content:start;min-width:0}
+.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(19rem,1fr);gap:1rem;margin-top:1.4rem;align-items:start}
+.actions{align-items:end;margin-top:1rem}.actions>div{flex:1 1 10rem}
+label{display:block;font-size:.86rem;font-weight:620;margin-bottom:.2rem;min-width:0}
+button,select,input{font:inherit;color:inherit;min-height:2.55rem;border:1px solid var(--line);border-radius:8px;padding:.48rem .74rem;background:var(--field);min-width:0}
+input,select{width:100%;margin-top:.3rem;font-size:.94rem;font-weight:450}
+input[type=checkbox]{width:1.04rem;height:1.04rem;min-height:0;accent-color:var(--good);margin:0;flex:none}
+button,summary{cursor:pointer;font-weight:600;font-size:.87rem}
+button:hover:not(:disabled),select:hover{border-color:var(--muted)}
+button[type=submit],.primary{background:var(--accent);color:var(--on);border-color:transparent;font-weight:710}
+button[type=submit]:hover:not(:disabled),.primary:hover:not(:disabled){filter:brightness(1.07)}
+button:disabled{opacity:.48;cursor:default}
+.toolbar{margin-top:1rem}
+.twin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.pill{font-size:.77rem;color:var(--good);border-radius:1rem;background:color-mix(in srgb,var(--good) 9%,transparent);padding:.23rem .63rem}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+code,pre{font: .83rem/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.code{display:block;user-select:all;padding:.8rem;background:var(--field);border:1px solid var(--line);border-radius:.5rem;margin:.75rem 0}
+[role=status]:not(:empty){margin-top:.75rem;font-size:.88rem;color:var(--good)}
+[role=status][data-error]{color:var(--danger)}
+summary{color:var(--ink)}
+details[open] summary{margin-bottom:.65rem}
+.strip{border-top:1px solid var(--line);padding-top:1rem}
+#pending-list,#keys{padding:0;list-style:none;margin:0}
+#pending-list li,#keys li{border-top:1px solid var(--line);padding:.9rem 0;overflow-wrap:anywhere}
+#pending-list li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem}
+#pending-list p{margin:0}
+@media(max-width:820px){.layout{grid-template-columns:minmax(0,1fr)}.actions>div{flex-basis:9rem}}
+@media(max-width:520px){.twin{grid-template-columns:minmax(0,1fr);gap:.7rem}input,select{font-size:1rem}header{font-size:.92rem}header img{width:24px;height:24px}button{min-height:2.75rem}.card{border-radius:12px}}
+
+.capacity{margin:1.2rem 0 1.35rem;display:grid;gap:.65rem;grid-template-columns:repeat(3,minmax(0,1fr))}
+.capacity strong{font-size:clamp(1rem,2vw,1.45rem);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#room{color:var(--good)}
+progress{grid-column:1/-1;width:100%;height:.6rem;accent-color:var(--good)}
+.location{background:var(--field);padding:.75rem .9rem;border-radius:8px;overflow-wrap:anywhere}
+.location code{color:var(--good)}
+#engines>div{min-height:2.6rem;border-top:1px solid var(--line);font-size:.9rem}
+#locations small{margin-top:.75rem}#locations code{display:block;user-select:all}
+#storage small{margin-top:.28rem}
+#queue-totals{font-weight:640;margin:1rem 0}
+#result{order:-1;border-color:var(--good)}
+@media(max-width:520px){.capacity{gap:.32rem}.capacity small{font-size:.72rem}.capacity strong{font-size:.94rem}.check{flex-wrap:nowrap}}
+</style>
+<header>
+  <a href="/"><img src="/studio-mark.svg" alt="" width="29" height="29">Model Arcade: Sound &amp; Music</a>
+  <a href="/">Back to Studio</a>
+</header>
+<main>
+  <div class="eyebrow">Admin console</div>
+  <h1>Studio administration</h1>
+  <p class="muted">Set storage limits, check audio tools and review server folders.</p>
+  <p id="status" role="status" aria-live="polite"></p>
+<form class="card stack" id="unlock" autocomplete="off">
+  <label>Browser token<input type="password" required autocomplete="off" id="access" spellcheck="false"></label>
+  <small>Paste the contents of <code>browser.token</code> from your Sound data folder. Access lasts until you lock or leave this page.</small>
+  <div><button class="primary">Unlock settings</button></div>
+</form>
+<button id="lock" hidden>Lock settings</button>
+    <div class="layout">
+    <section id="storage-card" class="card" hidden aria-labelledby="storage-title">
+      <div class="between"><h2 id="storage-title">Library storage</h2><button id="refresh-storage" type="button">Refresh</button></div>
+      <p id="storage-status" role="status" aria-live="polite"></p>
+      <form id="storage" hidden>
+        <div class="capacity">
+          <div><small>Installed</small><strong id="used"></strong></div>
+          <div><small>Available now</small><strong id="room"></strong></div>
+          <div><small>Budget</small><strong id="budget"></strong></div>
+          <progress id="usage" aria-label="Instrument budget used"></progress>
+        </div>
+        <div class="stack">
+          <label>Save new instrument downloads to
+            <select id="folder"></select>
+          </label>
+          <label id="name-row" hidden>New folder name
+            <input id="folder-name" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,39}" placeholder="Orchestra" autocomplete="off" spellcheck="false">
+            <small>Use letters, numbers, underscores or hyphens. Begin with a letter or number.</small>
+          </label>
+          <div class="location"><code id="destination"></code><small id="disk"></small></div>
+          <small>Existing instruments stay where they are. All locations share the same budget. You can mount a private, empty drive under the locations directory.</small>
+          <div class="twin strip">
+            <label>Instrument budget · GiB<input id="limit" required type="number" min="0.0009765625" max="1024" step="any" inputmode="decimal"><small id="budget-hint"></small></label>
+            <label>Minimum disk reserve · GiB<input id="reserve" required type="number" min="0" max="1024" step="any" inputmode="decimal"><small id="reserve-hint"></small></label>
+          </div>
+          <label>Maximum WAV import · MiB<input id="upload" required type="number" min="1" max="44" step="1" inputmode="numeric"><small>Per recording or sample. PCM16, up to 4 minutes. Existing takes stay available.</small></label>
+          <label class="check strip"><input type="checkbox" id="allow-mcp">Allow MCP installs and removals</label>
+          <small>Only a Library manager key with all three permissions can install or remove unused instruments. <a href="/integrations">Review API keys</a></small>
+          <div class="between"><button type="submit" id="save-storage">Save storage settings</button><button type="button" id="reset-storage">Reset changes</button></div>
+          <p id="save-status" role="status"></p>
+        </div>
+      </form>
+    </section>
+    <section class="card stack" id="runtime" hidden>
+      <div class="between"><h2>Audio tools</h2><span class="pill">Local</span></div>
+      <div id="engines"></div>
+      <details class="strip"><summary>Server file locations</summary><div id="locations"></div><p>Stop Sound before relocating the catalog or master recordings. Back up the catalog, masters and downloaded instruments together.</p></details>
+    </section>
+   </div>
+</main>
+<script>
+try {
+  const preferred=localStorage.getItem('model-arcade-studio-appearance-v1');
+  if (['forge','labs-dark','daylight'].includes(preferred)) document.documentElement.dataset.studioTheme=preferred;
+}catch{}
+
+const by=id=>document.getElementById(id);
+let sessionEpoch=0,browserToken='';
+let inventory=null, loadingStorage=false;
+const mib=1024**2;
+const size=n=>n===0?'0 MiB':n<mib?Math.ceil(n/1024)+' KiB':
+ n<1024*mib?(n/mib).toLocaleString(undefined,{maximumFractionDigits:1})+' MiB':
+ (n/(1024*mib)).toLocaleString(undefined,{maximumFractionDigits:2})+' GiB';
+function settings(){
+  return {
+    expected_revision:inventory.policy.revision,
+    folder:by('folder').value==='+'?by('folder-name').value.trim():by('folder').value,
+    limit_mb:Math.round(by('limit').valueAsNumber*1024),
+    reserve_mb:Math.round(by('reserve').valueAsNumber*1024),
+    upload_mb:by('upload').valueAsNumber,allow_mcp:by('allow-mcp').checked,
+  };
+}
+function updateStorage(){
+  if(!inventory)return;
+  const {locations,policy}=inventory;
+  const custom=by('folder').value==='+';
+  by('name-row').hidden=!custom;
+  by('folder-name').disabled=!custom;
+  by('folder-name').required=custom;
+  const draft=settings();
+  const disk=locations.find(row=>row.folder===draft.folder);
+  by('destination').textContent=disk?.path||locations[0].path+'/locations/'+(draft.folder||'…');
+  by('disk').textContent=disk?size(disk.free_bytes)+' free on volume · '+size(disk.used_bytes)+' in this folder':'Created when you save. Choose an empty folder.';
+  by('budget-hint').textContent=by('limit').validity.valid?draft.limit_mb.toLocaleString()+' MiB across all folders':'Check installed size and the 1 TiB maximum.';
+  by('reserve-hint').textContent='0 uses automatic protection. Current reserve is '+size(policy.reserve_bytes)+'.';
+  const changed=Object.keys(draft).some(k=>k!=='expected_revision'&&draft[k]!==policy[k]);
+  by('save-storage').disabled=loadingStorage||!changed||!by('storage').checkValidity();
+  by('reset-storage').disabled=loadingStorage||(!changed&&!custom);
+}
+function fillStorage(data){
+  inventory=data;
+  const {policy:p,locations,engines}=data;
+  by('storage').hidden=by('runtime').hidden=false;
+  by('used').textContent=size(p.used_bytes);
+  by('room').textContent=size(p.available_bytes);
+  by('budget').textContent=size(p.limit_mb*mib);
+  by('usage').max=p.limit_mb*mib;
+  by('usage').value=p.used_bytes;
+  by('folder').replaceChildren(...locations.map(v=>new Option(v.folder||'Default library',v.folder)));
+  if(locations.length<=32)by('folder').add(new Option('＋ New folder…','+'));
+  by('folder').value=p.folder;
+  by('folder-name').value='';
+  by('limit').min=Math.max(1,Math.ceil(p.used_bytes/mib))/1024;
+  by('limit').value=p.limit_mb/1024;
+  by('reserve').value=p.reserve_mb/1024;
+  by('upload').value=p.upload_mb;
+  by('allow-mcp').checked=p.allow_mcp;
+  by('locations').replaceChildren();
+  for(const [label,path] of [['Catalog',data.catalog],['Master recordings',data.masters],...locations.map(v=>[v.folder||'Default library',v.path])]){
+    const key=document.createElement('small'),value=document.createElement('code');
+    key.textContent=label;
+    value.textContent=path;
+    by('locations').append(key,value);
+  }
+  by('engines').replaceChildren();
+  for(const [key,label] of Object.entries({sfizz:'sfizz · SFZ',fluidsynth:'FluidSynth · SoundFont',numpy:'NumPy',scipy:'SciPy',transcription:'Audio to MIDI'})){
+    const row=document.createElement('div'),state=document.createElement('span');
+    row.className='between';
+    state.textContent=engines[key]?'Detected':'Unavailable';
+    if(engines[key])state.className='pill';
+    row.append(label,state);
+    by('engines').append(row);
+  }
+  updateStorage();
+}
+function clearStorage(){
+  inventory=null;
+  loadingStorage=false;
+  by('storage-card').hidden=by('storage').hidden=by('runtime').hidden=true;
+  for(const id of ['destination','disk','locations','folder','save-status','storage-status','engines','used','room','budget','budget-hint','reserve-hint'])by(id).replaceChildren();
+  by('storage').reset();
+}
+async function loadStorage(changes){
+  if(!browserToken||loadingStorage)return;
+  const epoch=sessionEpoch;
+  const feedback=by(changes?'save-status':'storage-status');
+  loadingStorage=true;
+  by('storage-card').hidden=false;
+  by('refresh-storage').disabled=true;
+  by('save-status').textContent=by('storage-status').textContent='';
+  feedback.removeAttribute('data-error');
+  feedback.textContent=changes?'Saving settings…':'Checking storage…';
+  by('storage').inert=true;
+  try{
+    const response=await fetch('/api/composer',{
+      method:'POST',mode:'same-origin',cache:'no-store',redirect:'error',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+browserToken},
+      body:JSON.stringify({action:'instrument_storage',settings:changes}),
+    });
+    const data=await response.json();
+    if(epoch!==sessionEpoch)return;
+    if(!response.ok){
+      if([401,403].includes(response.status)){
+        clearStorage();by('storage-card').hidden=false;
+        by('storage-status').textContent='Use the browser token from your Sound data folder.';
+        return;
+      }
+      throw Error(data.error||'Storage is unavailable.');
+    }
+    fillStorage(data);
+    feedback.textContent=changes?'Storage settings saved.':'';
+  }catch(error){
+    if(epoch===sessionEpoch){feedback.textContent=error.message;feedback.setAttribute('data-error','')}
+  }finally{
+    if(epoch===sessionEpoch){
+      loadingStorage=false;
+      by('refresh-storage').disabled=false;
+      by('storage').inert=false;
+      updateStorage();
+    }
+  }
+}
+by('storage').oninput=()=>{by('save-status').textContent='';updateStorage()};
+by('storage').onsubmit=e=>{e.preventDefault();if(!by('save-storage').disabled)void loadStorage(settings())};
+by('refresh-storage').onclick=()=>loadStorage();
+by('reset-storage').onclick=()=>{by('save-status').textContent='';fillStorage(inventory)};
+
+
+function reset(){
+  sessionEpoch++;browserToken='';clearStorage();
+  by('status').textContent='';
+}
+async function authenticate(){
+  const ticket=sessionEpoch;
+  await loadStorage();
+  if(ticket===sessionEpoch&&!inventory){
+    const reason=by('storage-status').textContent;
+    lock();
+    by('status').textContent=reason||'Check the local browser token and try again.';
+  }
+}
+
+function lock(){
+  reset();
+  by('access').value='';
+  by('lock').hidden=true;
+  by('unlock').hidden=false;
+}
+by('lock').onclick=lock;
+by('unlock').onsubmit=async e=>{
+  e.preventDefault();
+  reset();
+  browserToken=by('access').value.trim();
+  by('access').value='';
+  by('lock').hidden=false;
+  by('unlock').hidden=true;
+  await authenticate();
+};
+window.addEventListener('pagehide',lock);
+lock();
+</script></html>

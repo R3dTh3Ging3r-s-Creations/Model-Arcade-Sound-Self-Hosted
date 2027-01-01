@@ -127,7 +127,7 @@ def open_private_desk(path):
         yield source, info.st_size
 
 
-def make_server(port, db, tokens, *, ace_cpu=False, ace_xl_gpu=False, integration_keys=None, sfx_loop_repeat=False):
+def make_server(port, db, tokens, *, ace_cpu=False, ace_xl_gpu=False, integration_keys=None, sfx_loop_repeat=False, local_admin=False):
     """Single-user browser and MCP listener with an explicit local engine list."""
     _private_native = _named_release_surface = _native_staging = _stable_open_owner_dispatch = None
     launcher_host = loop_keep_guard = saved_loop_authority = mp3_encoder = None
@@ -216,9 +216,17 @@ def make_server(port, db, tokens, *, ace_cpu=False, ace_xl_gpu=False, integratio
 
         def integration_route(self):
             if self.path.startswith("/api/v1/admin/"):
-                if integration is None or _native_staging is None:
+                if integration is None or not local_admin:
                     return self.error(404, "Not found")
-                return integration.manage(self)
+                host = "127.0.0.1:" + str(self.server.server_port)
+                auth = self.headers.get_all("Authorization", [])
+                if (self.headers.get_all("Host") != [host] or len(auth) != 1
+                        or self.headers.get_all("Origin", []) not in ([], ["http://" + host])
+                        or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"
+                        or not auth[0].startswith("Bearer ")):
+                    return self.error(403, "Use the local Studio browser token")
+                member = tokens().get(auth[0][7:])
+                return integration.manage(self, member[0] if member else None)
             if integration is None or _native_staging is not None:
                 return self.error(404, "Not found")
             return integration.serve(self)
@@ -319,13 +327,9 @@ def make_server(port, db, tokens, *, ace_cpu=False, ace_xl_gpu=False, integratio
                     self, lambda: Store(db, native_guest_cap=_native_staging.guest_cap_enabled))
             if _native_staging is not None and path.startswith("/api/native/"):
                 return _native_staging.get(self)
-            if path == "/integrations" and integration is not None and _native_staging is not None:
-                return self.respond(200, (PAGE.parent / "integrations.html").read_bytes(),
-                                    "text/html; charset=utf-8")
-            if (path == "/admin/accounts" and _private_native is not None
-                    and _native_staging.owner_admin_enabled):
-                return self.respond(200, (PAGE.parent / "native-admin.html").read_bytes(),
-                                    "text/html; charset=utf-8")
+            if local_admin and path in ("/admin/accounts", "/integrations"):
+                name = "native-admin.html" if path == "/admin/accounts" else "integrations.html"
+                return self.respond(200, (PAGE.parent / name).read_bytes(), "text/html; charset=utf-8")
             if path == PRIVATE_DESK_ROUTE:
                 return self.get_private_listening_desk()
             if path.startswith("/api/sfx-auditions/"):
@@ -427,6 +431,8 @@ def make_server(port, db, tokens, *, ace_cpu=False, ace_xl_gpu=False, integratio
                 return
             if path == "/":
                 html = PAGE.read_bytes()
+                if local_admin:
+                    html = html.replace(b'id="local-settings" hidden', b'id="local-settings"', 1)
                 if _native_staging is not None:
                     marker = b'<meta charset="utf-8">'
                     native_markers = b'<meta name="studio-native-staging" content="enabled">'
@@ -436,6 +442,13 @@ def make_server(port, db, tokens, *, ace_cpu=False, ace_xl_gpu=False, integratio
                         native_markers += b'<meta name="studio-integrations" content="enabled">'
                     html = html.replace(marker, marker + native_markers, 1)
                 return self.respond(200, html, "text/html; charset=utf-8")
+            if path in {"/assets/composer.mjs", "/assets/composer-live.mjs", "/assets/composer-timeline.mjs",
+                        "/assets/composer-clock.mjs", "/assets/composer-writing.mjs", "/assets/composer-notation.mjs",
+                        "/assets/composer-panels.mjs", "/assets/composer-library.mjs", "/assets/composer-audition.mjs",
+                        "/assets/composer-editor.mjs","/assets/composer-master.mjs",
+                        "/assets/composer-library-hub.mjs", "/assets/composer-market.mjs"}:
+                return self.respond(200, (PAGE.parent / path.split("/")[-1]).read_bytes(),
+                                    "text/javascript; charset=utf-8")
             if path == "/assets/studio-transport.mjs":
                 return self.respond(200, (PAGE.parent / "studio-transport.mjs").read_bytes(),
                                     "text/javascript; charset=utf-8")
@@ -1228,6 +1241,16 @@ def make_server(port, db, tokens, *, ace_cpu=False, ace_xl_gpu=False, integratio
                 return _native_staging.update_guest_cap(self, lambda: Store(db, native_guest_cap=True))
             if _native_staging is not None and self.path.startswith("/api/native/"):
                 return _native_staging.post(self)
+            if self.path == "/api/composer":
+                _, principal = self.resolve_principal()
+                if not principal:
+                    return self.error(401, "Sign-in required")
+                owner, scopes = principal
+                if not {"submit", "read"}.issubset(scopes):
+                    return self.error(403, "Composer requires read and submit access")
+                from .integration_http import serve_composer
+                return serve_composer(self, request_store(), owner, "Studio",
+                                      lambda: self.resolve_principal()[1] == principal)
             membership = re.fullmatch(r"/api/takes/([a-f0-9]{32})/(archive|restore)",self.path)
             if membership and _named_release_surface is not None:
                 owner = self.auth("submit")

@@ -1,6 +1,10 @@
 # Model Arcade Sound & Music
 
-Make short instrumentals and sound effects on your own Linux computer. Queue takes in the browser, audition them, edit a loop and save the versions you like. An optional MCP adapter connects local tools to the same queue.
+Write music in **Model Arcade Composer**, record notes, arrange audio, edit a waveform and mix individual parts. Production Studio can generate sound effects and music to use alongside your own instruments. Your browser and an optional MCP client share projects, recordings and version history on one Linux computer.
+
+![Composer showing the editable piano part in an original eight-bar quartet](docs/composer.png)
+
+[Start a score](docs/COMPOSER.md) · [Install instruments](docs/COMPOSER_INSTRUMENTS.md) · [Edit audio](docs/COMPOSER_EDITOR.md) · [Set storage and API access](docs/COMPOSER_STORAGE.md)
 
 ![The Create screen with the local synthesizer, duration controls and sound starters](docs/studio.png)
 
@@ -20,6 +24,14 @@ python3 launch.py
 4. Press **Ctrl+Enter** to generate. Click **Play latest take**, then open **Takes** to keep a favorite in **Library**. Press **Ctrl+K** for quick actions.
 
 The built-in synthesizer uses keywords, tempo and a seed to make 1–10 second mono clips at 24 kHz. It cannot interpret arbitrary descriptions or sing lyrics. The three starter sounds are synthesized in the browser.
+
+## First score
+
+Open [Composer](http://127.0.0.1:8765/#composer) in the same tab after entering your browser token. Choose **Lanterns at Low Tide** to edit piano, cello, strings and drums. Enter notes, connect a USB MIDI keyboard in a supported browser, or import a MIDI file. Save the arrangement as MIDI or [set up sampled playback](docs/COMPOSER.md#sampled-playback) for keyboard audio, mixdown and stem export.
+
+The default launcher uses one local owner. **Profile** links to [Studio administration](http://127.0.0.1:8765/admin/accounts) and [API keys & MCP](http://127.0.0.1:8765/integrations). Unlock either with your local browser token. These owner pages are disabled when using a custom token file with `--tokens` and `--db`.
+
+Try an original five-minute piece with [four editable orchestral performances](docs/COMPOSER.md#play-the-light-we-leave-on). The latest one pairs the original soloists with four separately downloadable players.
 
 ## Where everything lives
 
@@ -74,12 +86,16 @@ Supply the exact files in a flat input folder. The installer verifies and copies
 
 ## Optional MCP connection
 
+For composition, use **Profile → API keys & MCP → Composer**. Add Library access to import WAV files and keep mixes. The **Library manager** preset additionally needs the owner to enable MCP installations in storage settings. Use `composer_status` to check the runtime. Follow the [connection and permissions guide](docs/COMPOSER_STORAGE.md) for scoped keys, client configuration and monitored previews.
+
+For a client that only generates and downloads takes, use the command line.
+
 1. With the server running, issue a 30-day credential using `python3 launch.py --issue-mcp-key`. Include the same `--data` option if you changed it. Record the key ID and store the secret in your MCP client's secret manager.
 2. Adapt [the client example](experiments/studio_mcp/client-example.json) to the absolute checkout path and server port. Pass the secret as `STUDIO_API_KEY` through the client environment. Set `STUDIO_DOWNLOAD_DIR` to an existing absolute private folder for WAV downloads. Keep credentials out of the example and repository.
 3. Call `list_models`, then `generate_recipe`, `get_job_status` and `download_wav`. Use the returned model ID. The default renderer uses the compatibility ID `fixture`. Reuse an idempotency key only when retrying the same submission.
 4. Revoke access with `python3 launch.py --revoke-mcp-key KEY_ID`.
 
-The default key permits generation, status and audio downloads. Use `--issue-mcp-key --all-scopes` only for trusted clients that need additional access such as library writes or cancellation. Some tools require a specific engine or export capability. Batch retry is only available for eligible batch takes. The default renderer supports single takes and WAV export.
+The default key permits generation, status and audio downloads. Use `--issue-mcp-key --all-scopes` only for trusted clients that need additional access including score edits, library writes, instrument management and cancellation. Some tools require a specific engine or export capability. Batch retry is only available for eligible batch takes. The default renderer supports single takes and WAV export.
 
 ### If a connection drops
 
@@ -97,10 +113,14 @@ From the repository root, with no models required, run
 python3 -m unittest discover -s tests
 python3 -m unittest discover -s experiments/studio_mcp
 python3 tests/smoke_restart.py
+# Optional with Node.js 22+
+node --test tests/test_composer*.mjs
 ```
 
-The tests use temporary data and loopback ports. They cover two consecutive music takes, WAV downloads, interrupted status reads and renderer checks. The restart test checks the job, library membership and saved edit across two server processes.
+The tests use temporary data and loopback ports. Composer tests exercise project revisions, MIDI, scoped keys, storage and the stdio adapter. Some rendering checks need the optional audio environment. The production checks cover two consecutive music takes, WAV downloads, interrupted status reads and renderer checks. The restart test checks the job, library membership and saved edit across two server processes.
+
+With Chromium and Playwright Core available, set `CHROME_BIN` to the executable path and run `node tests/smoke_local_settings.cjs` to check browser key rotation, storage and stale saves on temporary local data. See [the browser and client check](docs/COMPOSER.md#reproduce-the-browser-and-client-check) for the sampled quartet.
 
 ## License
 
-[MIT](LICENSE) covers the app code. Model weights, external runtimes and third-party packages have their own terms.
+[MIT](LICENSE) covers the app code. Model weights, external runtimes and third-party packages have their own terms. Review [bank and engine credits](docs/COMPOSER_INSTRUMENTS.md#source-and-credit) and [sample permissions](docs/COMPOSER_SOURCES.md) before distribution. No samples, models or plugin binaries are bundled.

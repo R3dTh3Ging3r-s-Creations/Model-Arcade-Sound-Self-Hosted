@@ -127,6 +127,14 @@ def main():
 
     if not tokens():
         parser.error("Missing or invalid private browser credential")
+    if not args.tokens:
+        # Installable sample data lives outside the source checkout.
+        library = data / "instruments"
+        library.mkdir(mode=0o700, exist_ok=True)
+        if library.is_symlink() or library.stat().st_uid != os.getuid() or library.stat().st_mode & 0o077:
+            parser.error("Use a private instruments folder with mode 0700")
+        os.environ["SOUND_COMPOSER_MARKET"] = str(library.resolve())
+        os.environ["SOUND_COMPOSER_MANAGER"] = owner
     with Path(str(db)+".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         ace = _load_renderers(args)
@@ -142,7 +150,7 @@ def main():
                              ace_cpu=music if ace else None)
         with make_server(args.port, db, tokens, ace_cpu=args.ace_cpu,
                          ace_xl_gpu=args.ace_xl_gpu is not None,
-                         integration_keys=keys, sfx_loop_repeat=True) as server:
+                         integration_keys=keys, sfx_loop_repeat=True, local_admin=not args.tokens) as server:
             print(f"Open http://127.0.0.1:{server.server_port}/", flush=True)
             print(f"Create → Local access · browser credential file {token_file}", flush=True)
             with running_worker_lanes(lanes, threading.Event()):

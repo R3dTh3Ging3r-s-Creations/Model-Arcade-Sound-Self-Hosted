@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en" data-studio-theme="forge">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API keys &amp; MCP · Model Arcade Sound</title>
+<link rel="icon" href="/studio-mark.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0f151e;--panel:#18212f;--field:#101925;--ink:#f0f4fa;--muted:#a8b8cc;--line:#314156;--accent:#ffb47e;--on:#261a16;--focus:#9cd7fe;--good:#76dfc4;--danger:#ff9e99}
+:root[data-studio-theme=labs-dark]{--bg:#10262c;--panel:#18343a;--field:#142e34;--muted:#b3cbc8;--line:#3e6066}
+:root[data-studio-theme=daylight]{color-scheme:light;--bg:#f3f1ea;--panel:#fffef9;--field:#f8f7f1;--ink:#1d2936;--muted:#4c6073;--line:#c8cdd1;--accent:#a23e18;--on:#fff;--focus:#176782;--good:#12685d;--danger:#a51d35}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,"Segoe UI",system-ui,sans-serif}
+header,header a,.between,.actions,.toolbar,.check{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
+header,.between{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding:.95rem max(4vw,calc((100% - 72rem)/2));background:var(--panel)}
+header a{text-decoration:none;font-weight:650}
+header a:last-child{font-size:.87rem;color:var(--muted)}
+a{color:var(--ink);text-underline-offset:.2em}
+a:hover{color:var(--good)}
+main,.wrap{width:min(92%,72rem);margin:0 auto;padding:clamp(1.4rem,4vw,3rem) 0 3.5rem}
+.eyebrow,legend,.kicker{font-size:.7rem;line-height:1.3;text-transform:uppercase;letter-spacing:.13em;font-weight:750;color:var(--accent)}
+h1,h2,h3,p,pre{margin:0}
+h1{font-size:clamp(1.95rem,4vw,2.85rem);line-height:1.14;letter-spacing:-.045em;margin:.38rem 0 .55rem}
+h2{font-size:1.13rem;letter-spacing:-.02em}
+h3{font-size:1rem}
+p,.muted,small{color:var(--muted)}
+p{max-width:72ch;margin:.3rem 0}
+small{display:block;font-size:.82rem;font-weight:400}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:clamp(1rem,2.1vw,1.55rem);min-width:0}
+.stack{display:grid;gap:1rem;align-content:start;min-width:0}
+.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(19rem,1fr);gap:1rem;margin-top:1.4rem;align-items:start}
+.actions{align-items:end;margin-top:1rem}.actions>div{flex:1 1 10rem}
+label{display:block;font-size:.86rem;font-weight:620;margin-bottom:.2rem;min-width:0}
+button,select,input{font:inherit;color:inherit;min-height:2.55rem;border:1px solid var(--line);border-radius:8px;padding:.48rem .74rem;background:var(--field);min-width:0}
+input,select{width:100%;margin-top:.3rem;font-size:.94rem;font-weight:450}
+input[type=checkbox]{width:1.04rem;height:1.04rem;min-height:0;accent-color:var(--good);margin:0;flex:none}
+button,summary{cursor:pointer;font-weight:600;font-size:.87rem}
+button:hover:not(:disabled),select:hover{border-color:var(--muted)}
+button[type=submit],.primary{background:var(--accent);color:var(--on);border-color:transparent;font-weight:710}
+button[type=submit]:hover:not(:disabled),.primary:hover:not(:disabled){filter:brightness(1.07)}
+button:disabled{opacity:.48;cursor:default}
+.toolbar{margin-top:1rem}
+.twin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.pill{font-size:.77rem;color:var(--good);border-radius:1rem;background:color-mix(in srgb,var(--good) 9%,transparent);padding:.23rem .63rem}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+code,pre{font: .83rem/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.code{display:block;user-select:all;padding:.8rem;background:var(--field);border:1px solid var(--line);border-radius:.5rem;margin:.75rem 0}
+[role=status]:not(:empty){margin-top:.75rem;font-size:.88rem;color:var(--good)}
+[role=status][data-error]{color:var(--danger)}
+summary{color:var(--ink)}
+details[open] summary{margin-bottom:.65rem}
+.strip{border-top:1px solid var(--line);padding-top:1rem}
+#pending-list,#keys{padding:0;list-style:none;margin:0}
+#pending-list li,#keys li{border-top:1px solid var(--line);padding:.9rem 0;overflow-wrap:anywhere}
+#pending-list li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem}
+#pending-list p{margin:0}
+@media(max-width:820px){.layout{grid-template-columns:minmax(0,1fr)}.actions>div{flex-basis:9rem}}
+@media(max-width:520px){.twin{grid-template-columns:minmax(0,1fr);gap:.7rem}input,select{font-size:1rem}header{font-size:.92rem}header img{width:24px;height:24px}button{min-height:2.75rem}.card{border-radius:12px}}
+
+fieldset{border:0;padding:0;margin:0;min-width:0}
+legend{padding:0;margin-bottom:.65rem}
+#issue{gap:1.25rem}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.presets button{text-align:left;padding:.73rem .85rem}
+.presets [aria-pressed=true]{background:color-mix(in srgb,var(--good) 9%,var(--field));border-color:var(--good);color:var(--good)}
+.presets small{font-size:.78rem;margin-top:.18rem}
+#permissions{margin-top:.25rem}
+#permissions label{display:flex;align-items:baseline;gap:.62rem;font-weight:500;cursor:pointer;margin:0;padding:.27rem .12rem}
+#permissions h3{font-size:.84rem;color:var(--muted);margin:.8rem 0 .15rem}
+#permissions input{align-self:flex-start;margin-top:.14rem}
+#scope-help{font-size:.86rem;margin:.6rem 0 0}
+#keys li:first-child{border:0;padding-top:0}
+#keys li:last-child{padding-bottom:0}
+#keys .toolbar{gap:.5rem;margin-top:.65rem}
+#keys button{font-size:.81rem;min-height:2rem;padding:.3rem .7rem}
+#keys .revoke{color:var(--danger)}
+#keys small{margin:.28rem 0}
+#new-key{border-color:var(--good)}
+#config-form label{margin-top:.65rem}
+#config-form code{font-size:.79rem}
+#config-form p{font-size:.87rem}
+#key-count{white-space:nowrap}
+ol{padding-left:1.2rem}ol li{padding:.15rem 0}
+@media(max-width:480px){.presets button{padding:.65rem .5rem}.presets small{font-size:.74rem}#keys button{min-height:2.5rem}}
+</style>
+<header>
+  <a href="/"><img src="/studio-mark.svg" alt="" width="29" height="29">Model Arcade: Sound &amp; Music</a>
+  <a href="/">Back to Studio</a>
+</header>
+
+<main>
+<div class="eyebrow">Personal access</div>
+<h1>API keys &amp; MCP</h1>
+<p>Connect your tools to Sound. Give each app its own key and choose what it can do.</p>
+<p role="status" id="status"></p>
+<form class="card stack" id="unlock" autocomplete="off">
+  <label>Browser token<input type="password" required autocomplete="off" id="access" spellcheck="false"></label>
+  <small>Paste the contents of <code>browser.token</code> from your Sound data folder. Access lasts until you lock or leave this page.</small>
+  <div><button class="primary">Unlock settings</button></div>
+</form>
+<button id="lock" hidden>Lock settings</button>
+<div id="account" hidden>
+  <section id="new-key" class="card" hidden>
+    <div class="between"><h2 id="secret-title">Key created</h2><span class="pill">Shown once</span></div>
+    <p>Copy this key now and keep it in your client’s secret store. Closing this panel hides it permanently.</p>
+    <pre id="secret" class="code" tabindex="0"></pre>
+    <div class="toolbar"><button id="copy" class="primary" type="button">Copy key</button><button id="hide" type="button">Dismiss key</button></div>
+  </section>
+  <div class="layout">
+    <form class="card stack" id="issue">
+      <h2>Create a key</h2>
+      <div class="twin">
+        <label>Key name<input id="name" type="text" maxlength="80" required placeholder="Studio assistant" autocomplete="off"></label>
+        <label>Expires in days<input id="days" type="number" min="1" max="90" value="30" required></label>
+      </div>
+      <fieldset><legend>Choose a starting point</legend>
+        <div class="presets">
+          <button type="button" data-set="read" aria-pressed="true">Read only<small>List models and check takes</small></button>
+          <button type="button" data-set="generate" aria-pressed="false">Production Studio<small>Generate and download audio</small></button>
+          <button type="button" data-set="compose" aria-pressed="false">Composer<small>Edit, listen and render</small></button>
+          <button type="button" data-set="manage" aria-pressed="false">Library manager<small>Composer and shared installs</small></button>
+        </div>
+        <p id="scope-help" aria-live="polite"></p>
+      </fieldset>
+      <details class="strip" id="permissions">
+        <summary id="summary">Review permissions</summary>
+        <h3>Production Studio</h3>
+        <label><input name="scope" value="generation:read" type="checkbox" checked>List models and check my takes</label>
+        <label><input name="scope" value="generation:create" type="checkbox">Queue new takes</label>
+        <label><input name="scope" value="generation:batch" type="checkbox">Queue groups of takes</label>
+        <label><input name="scope" value="generation:retry" type="checkbox">Retry this client’s stopped batch takes</label>
+        <label><input name="scope" value="generation:cancel" type="checkbox">Cancel takes queued by this client</label>
+        <h3>Projects and Library</h3>
+        <label><input name="scope" value="composer:write" type="checkbox">Read, edit and render all my scores and use my Library audio</label>
+        <label><input name="scope" value="library:write" type="checkbox">Save takes, import recordings and keep mixes with Composer</label>
+        <label><input name="scope" value="instruments:write" type="checkbox">Install and remove unused shared instruments</label>
+        <label><input name="scope" value="project:write" type="checkbox">Add this client’s saved takes to Current Project</label>
+        <h3>Audio files</h3>
+        <label><input name="scope" value="artifact:download" type="checkbox">Download my WAVs</label>
+        <label><input name="scope" value="artifact:loop" type="checkbox">Preview and export loops</label>
+        <label><input name="scope" value="artifact:encode" type="checkbox">Export MP3 when encoding is enabled</label>
+      </details>
+      <div class="between strip"><button type="submit" id="create-key">Create key</button><small id="expiry"></small></div>
+      <p id="issue-feedback" role="status"></p>
+    </form>
+    <div class="stack">
+      <section class="card stack"><div class="between"><h2>Your keys</h2><span class="pill" id="key-count"></span></div>
+        <ul id="keys"></ul>
+        <button id="inactive" type="button" hidden>Show inactive keys</button>
+      </section>
+      <section class="card" id="config-form"><h2>Connect an MCP client</h2>
+        <p>Run the Python adapter on the client machine. The template below leaves the secret out.</p>
+        <label>API origin<input type="url" id="origin" placeholder="https://api.example.org:8767" autocomplete="off" spellcheck="false"></label>
+        <small>The local client connects to the same address as Studio.</small>
+        <label>Sound checkout<input id="checkout" placeholder="/home/me/Model-Arcade-Sound" autocomplete="off" spellcheck="false"></label>
+        <label>WAV download folder<input id="downloads" placeholder="/home/me/Music/Sound" autocomplete="off" spellcheck="false"></label>
+        <details class="strip" style="margin-top:1rem"><summary>Preview client JSON</summary><pre class="code" id="example"></pre></details>
+        <button type="button" id="copy-config">Copy client JSON</button>
+        <p id="connection" role="status"></p>
+        <ol>
+          <li>Use an existing folder for downloads.</li>
+          <li>Supply <code>STUDIO_API_KEY</code> through the client’s secret manager. </li>
+          <li>Reconnect and call <code id="check-tool">list_models</code> to verify access without queueing a render.</li>
+        </ol>
+      </section>
+    </div>
+  </div>
+</div>
+</main>
+<script>
+
+try {
+  const preferred=localStorage.getItem('model-arcade-studio-appearance-v1');
+  if (['forge','labs-dark','daylight'].includes(preferred)) document.documentElement.dataset.studioTheme=preferred;
+}catch{}
+const by=id=>document.getElementById(id);
+let browserToken='',epoch=0,keys=[],inactive=false,busy=false;
+const grants=[...document.querySelectorAll('[name=scope]')];
+const presets={read:['generation:read'],generate:['generation:read','generation:create','artifact:download'],
+  compose:['composer:write','artifact:download'],manage:['composer:write','artifact:download','instruments:write']};
+const selection=()=>grants.filter(c=>c.checked).map(c=>c.value);
+function notice(id,text,error=false){
+  by(id).textContent=text;
+  by(id).toggleAttribute('data-error',error);
+}
+function forget(){
+  by('secret').textContent='';
+  by('new-key').hidden=true;
+  by('secret-title').textContent='Key created';
+}
+function reset(){
+  epoch++;browserToken='';keys=[];busy=false;inactive=false;forget();
+  by('account').hidden=true;
+  by('keys').replaceChildren();
+  by('issue').reset();
+  for(const id of ['origin','checkout','downloads'])by(id).value='';
+  configuration();
+  by('issue-feedback').textContent=by('status').textContent='';
+  by('account').inert=false;
+}
+function summarize(){
+  const picked=selection(),has=s=>picked.includes(s);
+  for(const button of document.querySelectorAll('[data-set]')){
+    const expected=presets[button.dataset.set];
+    button.setAttribute('aria-pressed',picked.length===expected.length&&expected.every(has));
+  }
+  const missing=has('instruments:write')&&!has('composer:write')||has('composer:write')&&!has('artifact:download');
+  by('summary').textContent='Review permissions · '+picked.length+' selected';
+  by('scope-help').textContent=missing?'Composer needs WAV downloads. Instrument installs also require Composer.':
+    has('instruments:write')?'Only the Library manager can install shared sounds. Enable MCP installs in Storage first.':
+    has('composer:write')?(has('library:write')?'Includes importing recordings and keeping mixes.':'Includes all your scores. Add Library access to import recordings and save mixes.'):
+    has('generation:create')?'This tool can start jobs that use server resources.':
+    !picked.length?'Select at least one permission.':picked.length===1&&has('generation:read')?'Checks the connection without starting jobs.':'Open the list to review exactly what this key can access.';
+  by('create-key').disabled=!picked.length||missing||!by('days').validity.valid;
+  by('expiry').textContent=by('days').validity.valid?'Expires '+new Date(Date.now()+86400000*by('days').valueAsNumber).toLocaleDateString():'Choose 1 to 90 days';
+  by('check-tool').textContent=has('composer:write')?'composer_status':'list_models';
+}
+for(const button of document.querySelectorAll('[data-set]'))button.onclick=()=>{
+  for(const c of grants)c.checked=presets[button.dataset.set].includes(c.value);
+  summarize();
+};
+by('issue').oninput=summarize;
+async function request(path='',method='GET',body){
+  const response=await fetch('/api/v1/admin/keys'+path,{
+    method,credentials:'same-origin',cache:'no-store',redirect:'error',
+    headers:{'Authorization':'Bearer '+browserToken,...(body===undefined?{}:{'Content-Type':'application/json'})},
+    body:body===undefined?undefined:JSON.stringify(body)
+  });
+  const result=await response.json();
+  if(!response.ok)throw Error(result.error||'Studio could not complete that action.');
+  return result;
+}
+function drawKeys(){
+  const active=k=>!k.revoked_at&&k.expires_at*1000>Date.now();
+  const count=keys.filter(active).length;
+  by('key-count').textContent=count+' active';
+  by('inactive').hidden=count===keys.length;
+  by('inactive').textContent=inactive?'Hide inactive keys':'Show inactive keys ('+(keys.length-count)+')';
+  const list=by('keys');
+  list.replaceChildren();
+  if(!count&&!inactive){
+    const empty=document.createElement('li');
+    empty.textContent=keys.length?'No active keys.':'Create your first key to connect a client.';
+    list.append(empty);
+  }
+  for(const k of keys.filter(k=>inactive||active(k)).sort((a,b)=>Number(active(b))-Number(active(a))||b.created_at-a.created_at)){
+    const row=document.createElement('li'),title=document.createElement('strong'),info=document.createElement('small');
+    title.textContent=k.name;
+    const state=k.revoked_at?'Revoked':active(k)?'Active':'Expired';
+    info.textContent=state+' · '+(active(k)?'expires ':'ended ')+new Date((k.revoked_at||k.expires_at)*1000).toLocaleDateString()+' · …'+k.id.slice(-6);
+    const details=document.createElement('details'),summary=document.createElement('summary'),scopes=document.createElement('code');
+    summary.textContent=k.scopes.length+' permissions';
+    scopes.textContent=k.scopes.join(' · ');details.append(summary,scopes);
+    row.append(title,info,details);
+    list.append(row);
+    if(!active(k))continue;
+    const controls=document.createElement('div');controls.className='toolbar';
+    for(const action of ['rotate','revoke']){
+      const button=document.createElement('button');
+      button.textContent=action==='rotate'?'Rotate key':'Revoke key';button.className=action;
+      button.onclick=()=>{
+        const label=action==='rotate'?'Rotate':'Revoke';
+        if(confirm(label+' “'+k.name+'”? The current key will stop working immediately.'))
+          void change('/'+k.id+'/'+action,{},action);
+      };
+      controls.append(button);
+    }
+    row.append(controls);
+  }
+}
+by('inactive').onclick=()=>{inactive=!inactive;drawKeys()};
+async function change(path,body,action){
+  if(busy||!browserToken)return;
+  if(!by('new-key').hidden&&!confirm('Dismiss the previous secret and continue?'))return;
+  const ticket=epoch;
+  busy=true;by('account').inert=true;forget();
+  const feedback=action==='create'?'issue-feedback':'status';
+  notice('issue-feedback','');notice('status','');
+  try{
+    const value=await request(path,'POST',body);
+    if(ticket!==epoch)return;
+    if(value.secret){
+      by('secret-title').textContent=action==='rotate'?'Replacement key':'Key created';
+      by('secret').textContent=value.secret;
+      by('new-key').hidden=false;by('new-key').scrollIntoView({block:'center'});
+    }else notice('status','Key revoked.');
+    const result=await request();
+    if(ticket===epoch){keys=result.keys;drawKeys()}
+  }catch(error){if(ticket===epoch)notice(feedback,error.message,true)}
+  finally{if(ticket===epoch){busy=false;by('account').inert=false;if(!by('new-key').hidden)by('copy').focus()}}
+}
+by('issue').onsubmit=e=>{
+  e.preventDefault();
+  void change('',{name:by('name').value.trim(),expires_days:by('days').valueAsNumber,scopes:selection()},'create');
+};
+by('hide').onclick=()=>{forget();by('name').focus()};
+async function copy(text,where,label){
+  const ticket=epoch;
+  try{await navigator.clipboard.writeText(text);if(ticket===epoch)notice(where,label+' copied.')}
+  catch{if(ticket===epoch)notice(where,'Select the text and copy it manually.',true)}
+}
+by('copy').onclick=()=>{if(by('secret').textContent)void copy(by('secret').textContent,'status','Key')};
+function configuration(){
+  const origin=by('origin').value.trim().replace(/\/$/,'');
+  const cwd=by('checkout').value.trim(),download=by('downloads').value.trim();
+  const match=/^(https?):\/\/([a-z0-9.-]+):([1-9]\d{0,4})$/i.exec(origin);
+  const host=match?.[2],labels=host?.split('.');
+  const ok=match&&Number(match[3])<=65535&&(match[1].toLowerCase()==='http'
+    ? host==='127.0.0.1'
+    : host.length<=253&&labels.length>=2&&!/^\d+$/.test(labels.at(-1))&&
+      labels.every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label)));
+  const valid=ok&&cwd.startsWith('/')&&download.startsWith('/')&&![cwd,download].some(x=>x.includes('ezs1.'));
+  by('example').textContent=JSON.stringify({command:'python3',args:['-m','experiments.studio_mcp'],
+    cwd:valid?cwd:'/absolute/path/to/Sound',env:{STUDIO_API_ORIGIN:ok?origin:'https://api.example.org:8767',
+    STUDIO_DOWNLOAD_DIR:valid?download:'/absolute/path/to/Downloads'}},null,2);
+  by('copy-config').disabled=!valid;
+  notice('connection',origin&&!ok?'Enter a named HTTPS address or loopback HTTP with an explicit port.':
+    !valid?'Enter an origin and both absolute folders to copy.':'',!!origin&&!ok);
+}
+by('config-form').oninput=configuration;
+by('copy-config').onclick=()=>copy(by('example').textContent,'connection','Client configuration');
+async function authenticate(){
+  const ticket=epoch;
+  try{
+    const result=await request();
+    if(ticket!==epoch)return;
+    keys=result.keys;
+    by('origin').value=location.origin;
+    drawKeys();configuration();summarize();
+    by('account').hidden=false;
+  }catch(error){
+    if(ticket===epoch){lock();notice('status',error.message,true)}
+  }
+}
+
+function lock(){
+  reset();
+  by('access').value='';
+  by('lock').hidden=true;
+  by('unlock').hidden=false;
+}
+by('lock').onclick=lock;
+by('unlock').onsubmit=async e=>{
+  e.preventDefault();
+  reset();
+  browserToken=by('access').value.trim();
+  by('access').value='';
+  by('lock').hidden=false;
+  by('unlock').hidden=true;
+  await authenticate();
+};
+window.addEventListener('pagehide',lock);
+lock();
+</script></html>
