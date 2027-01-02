@@ -14,6 +14,8 @@ Three knocks on a dock. A rowboat pulls away. Somewhere below the water, a bell 
 
 This four-scene soundscape tells its story without dialogue. Listen on headphones for the shift from open air to underwater at [2:10](https://youtu.be/qyRpSLv6H38?t=130). Generated effects, procedural Foley and a quiet Composer score carry the scene.
 
+**Making a scene with an agent?** Call `soundscape_guide` with `{}` in the Sound MCP client or open the [field guide](docs/SOUNDSCAPE_GUIDE.md). It covers clip budgets, layering an oar stroke, comparing takes and checking the stereo mix.
+
 ## First take
 
 Use Linux with Python 3.12 and a modern browser. Run the studio as your regular user. The default synthesizer uses the Python standard library and needs no GPU, cloud account or downloaded models.

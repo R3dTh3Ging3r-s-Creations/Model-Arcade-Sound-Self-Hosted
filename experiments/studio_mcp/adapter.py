@@ -38,7 +38,7 @@ def bounded(minimum, maximum):
 
 
 TOOLS = {
-    "list_models": ("List available Studio audio models.", object_schema({}, [])),
+    "list_models": ("List available Studio audio models. For scene design and listening checks, see soundscape_guide.", object_schema({}, [])),
     "generate_sound": (
         "Queue one basic audio take (sound effects/ambience up to 60 seconds). For full model-specific modes and duration limits use generate_recipe after list_models. Returns a job ID; reuse the same idempotency key to retry the same request.",
         object_schema({
@@ -511,6 +511,107 @@ TOOLS["composer_status"] = (
 )
 
 
+# The installed stdio client travels separately from the server and repository docs.
+# Keep this field guide local and usable before the first API call.
+SOUNDSCAPE_GUIDE = {
+    "plan": [
+        "Write the listener's position, what changes it and a sound that returns. "
+        "Map near, middle and distant layers in seconds. Leave a pause before the reveal.",
+        "Check `list_models` for actual modes and durations. With Composer access, use "
+        "`composer_status` and `composer_list` to check limits, engines, instruments and kept audio. "
+        "Composer needs composer:write and artifact:download. Imports and kept mixes also need library:write.",
+        "Count placements before rendering. Bellwater ran 4:24 and used 298 placements from 77 sources. "
+        "Composer allows 8 minutes and 64 audio clips total across all tracks. The duration fits. "
+        "Keeping every placement editable would exceed the clip budget. Count repeated uses. Exclude MIDI notes.",
+        "Bellwater has 56, 90, 83 and 69 clip starts per scene. Split dense scenes by layer too. "
+        "Preserve editable projects and a cue sheet with offsets and tails. "
+        "Print submixes, check their lengths and place trimmed copies in a final project. "
+        "Imports need mono/stereo PCM16 WAV at 8–48 kHz, at most 240 seconds per file. Split longer files.",
+    ],
+    "takes": [
+        "Make two alternatives for the hardest sound. Keep the background separate. If the oar squeaks, "
+        "try 'Kayak paddle dipping into water repeatedly. Close splashes and water dripping from a paddle.' "
+        "Add boat creaks separately. For a wordless brief, check for voices, lyrics and stray music.",
+        "Use `generate_recipe` with a supported model and a fresh idempotency key per new take. "
+        "Reuse that key only for the identical submission after an uncertain result. Poll `get_job_status`. "
+        "Audition the WAV from `download_wav` before choosing. Save the actual take, prompt and seed if available.",
+        "The default local synth uses short keyword prompts. Try 'metal bell' or 'rain'. "
+        "For a complex field sound use a capable renderer or import an authorized recording with `composer_import_audio`.",
+        "For your integration's ready job, `save_to_library` returns a take_id. "
+        "Use it with `composer_add_audio` or `composer_edit`. Current Project collects files for export.",
+    ],
+    "arrange": [
+        "Use `composer_create` or `composer_get`. Save the current revision number for A/B and the next edit. "
+        "Each `composer_edit` replaces any supplied array in full. Read before editing, preserve other clips "
+        "and reload after a conflict. Find prior versions with `composer_history`.",
+        "Starts use ticks (480 per quarter), source offsets and durations use milliseconds. "
+        "At fixed 120 BPM there are 960 ticks/s. Follow the tempo map elsewhere. "
+        "Budget 64 clips across the entire score, 64 tracks and 8 buses.",
+        "For a stroke at 4.00 s, try wood at 3.75, hull at 3.76, blade at 4.00, opposite wake at 4.41, "
+        "spray at 5.14 and an occasional drip at 5.65. Alternate sides on separate tracks. "
+        "Vary gaps, offsets and gain. Fade edges. Check the tail across the next cut.",
+        "Establish the space with track pan, gain automation, EQ and `composer_bus` sends. "
+        "Pitch edits preserve length. Moving pan and variable playback speed need separate processing. "
+        "Add sparse instrumental cues last. Mute the score and check the story still reads.",
+    ],
+    "review": [
+        "Check a single edit with `composer_preview_clip`, then use `composer_render` in context. "
+        "Send project_id, revision, start_tick and end_tick. At fixed 120 BPM, 0–7680 ticks is 8 seconds.",
+        "Passages run up to 30 seconds. The client saves a stereo 44.1 kHz WAV. For up to 8 seconds, "
+        "listen=true also returns inline mono at 22.05 kHz. For direction and depth use the stereo file. "
+        "If the host cannot play it, state the limitation and supply listening timestamps.",
+        "For exact stereo A/B on a machine with the checkout, use scripts/composer/audition.py "
+        "on two full WAV prints with --compare, --start and --length (1–15 seconds).",
+        "Compare A/B at matched level with the same lead-in. Leave headroom. In the stroke sketch use master_db=0 "
+        "with mastering off. Hitting the ceiling can rescale the whole mix. Name one fault and change one thing. "
+        "Try the earlier track with track_id, source_revision and solo=false in a passage. "
+        "Check transitions, repeated textures, masking and unwanted speech. Treat labels as clues. "
+        "Log what was heard separately from meter readings and model guesses.",
+    ],
+    "deliver": [
+        "Use `composer_analyze` and compare with bypass_master=true. Render the full revision with "
+        "`composer_render` and no tick bounds. Short previews can change tails and local mastering. "
+        "Replay the actual file in stereo and mono. Check loudness, true peak, start, end and scene joins.",
+        "Check a score-muted version. Normal track and bus stems bypass mastering, so verify alignment and "
+        "the sum before promising a reconstructable mix. Preserve the originals and revision IDs.",
+        "Use `composer_keep_mix` for a Library copy if authorized. Deliver the master, requested alternates, "
+        "cue times, credits and a record of listening coverage, fixes, external processing and remaining doubts.",
+    ],
+}
+
+TOOLS["soundscape_guide"] = (
+    "Start here for soundscapes, Foley or ambience. Read the Bellwater workflow, clip budget, "
+    "layering example, A/B listening limits and delivery checks. Omit stage for the whole guide. "
+    "Optionally check a planned duration in whole seconds and audio clip placements across all tracks. "
+    "Local estimates only. No project access or rendering.",
+    object_schema({
+        "stage": {"type": "string", "enum": list(SOUNDSCAPE_GUIDE)},
+        "duration_seconds": _integer(1, 2**31 - 1),
+        "clip_count": _integer(0, 2**31 - 1),
+    }, []),
+)
+
+
+def _soundscape_guide(args):
+    stage = args.get("stage")
+    # Check the two independent bounds only. A plan within both may still exceed
+    # a bank, import, track or account limit. No project or remote data is read.
+    limits = {"duration_seconds": 480, "clip_count": 64}
+    result = {
+        "guide": {k: list(v) for k, v in SOUNDSCAPE_GUIDE.items() if stage is None or stage == k},
+        "score_limits": limits,
+        "audition": {"passage_seconds": 30, "inline_seconds": 8, "inline_channels": 1,
+                     "inline_hz": 22050, "wav_channels": 2, "wav_hz": 44100},
+    }
+    for field, maximum in limits.items():
+        if field in args:
+            count = args[field]
+            result.setdefault("budget", {})[field] = {
+                "planned": count, "within_limit": count <= maximum, "over_by": max(0, count - maximum),
+            }
+    return result
+
+
 class ToolError(Exception):
     pass
 
@@ -864,6 +965,8 @@ class Studio:
 
     def call(self, name, args):
         validate(name, args)
+        if name == "soundscape_guide":
+            return _soundscape_guide(args)
         if name.startswith("instrument_"):
             body = dict(args, action=name)
             if name == "instrument_preview":
@@ -1061,6 +1164,7 @@ class Session:
             self.initializing = True
             # Existing clients pin the machine name. Use title for display.
             result = {"protocolVersion": PROTOCOL, "capabilities": {"tools": {}},
+                      "instructions": "For a soundscape, call soundscape_guide before planning takes and auditions.",
                       "serverInfo": {"name": "model-arcade-studio-local",
                                      "title": "Model Arcade: Sound & Music", "version": "0.3.0"}}
         elif method == "ping":
@@ -1068,7 +1172,7 @@ class Session:
         elif not self.ready:
             return err(-32002, "Not initialized")
         elif method == "tools/list":
-            read_only = {"list_models", "get_job_status", "composer_list", "composer_get", "composer_history",
+            read_only = {"soundscape_guide", "list_models", "get_job_status", "composer_list", "composer_get", "composer_history",
                          "composer_status","composer_transcribe","composer_analyze","instrument_search","instrument_details","instrument_status"}
             destructive = {"cancel_job", "composer_perform", "composer_edit", "composer_undo", "composer_restore",
                            "composer_bus", "composer_preset", "instrument_remove", "composer_chords", "composer_drums",

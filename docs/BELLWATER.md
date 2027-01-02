@@ -15,6 +15,8 @@ Put on headphones and close your eyes for the first pass. Listen for three knock
 
 ## How the scene was built
 
+[Try one oar stroke in Composer](SOUNDSCAPE_GUIDE.md#build-one-believable-action) or call `soundscape_guide` from an MCP client.
+
 Model Arcade Sound supplied generated effects, procedural Foley and sampled performances from [Composer](COMPOSER.md). The production also used PaulXStretch, custom acoustic synthesis and offline scripts for arrangement, spatial processing, mixing and mastering. Those extra tools and the production sessions are separate from the standard self-hosted install.
 
 ### Give the water and the wood separate takes

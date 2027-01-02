@@ -139,7 +139,7 @@ class AdapterTests(unittest.TestCase):
                           "composer_bus", "composer_favorite", "composer_source", "composer_preview_clip",
                           "composer_analyze", "composer_keep_mix", "composer_import_audio",
                           "composer_add_audio", "composer_preset", "instrument_search", "instrument_details",
-                          "instrument_preview","instrument_install","instrument_status","instrument_remove","composer_status"])
+                          "instrument_preview","instrument_install","instrument_status","instrument_remove","composer_status","soundscape_guide"])
         self.assertIn("example", results[3]["result"]["content"][0]["text"])
         self.assertEqual([json.loads(results[i]["result"]["content"][0]["text"])
                           for i in (4, 5, 6)], [{"job_id": JOB["id"], "status": "queued"}] * 3)
