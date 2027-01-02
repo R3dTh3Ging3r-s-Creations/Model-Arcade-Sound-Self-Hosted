@@ -2,11 +2,17 @@
 
 Write music in **Model Arcade Composer**, record notes, arrange audio, edit a waveform and mix individual parts. Production Studio can generate sound effects and music to use alongside your own instruments. Your browser and an optional MCP client share projects, recordings and version history on one Linux computer.
 
-![Composer showing the editable piano part in an original eight-bar quartet](docs/composer.png)
-
 [Start a score](docs/COMPOSER.md) · [Install instruments](docs/COMPOSER_INSTRUMENTS.md) · [Edit audio](docs/COMPOSER_EDITOR.md) · [Set storage and API access](docs/COMPOSER_STORAGE.md)
 
-![The Create screen with the local synthesizer, duration controls and sound starters](docs/studio.png)
+## Bellwater
+
+Three knocks on a dock. A rowboat pulls away. Somewhere below the water, a bell answers.
+
+[![Watch Bellwater on YouTube. A lantern glows in a wooden rowboat beside a misty dock.](docs/bellwater.jpg)](https://youtu.be/qyRpSLv6H38)
+
+**[Watch on YouTube · 4:24](https://youtu.be/qyRpSLv6H38)** · [Scene guide, production notes and credits](docs/BELLWATER.md)
+
+This four-scene soundscape tells its story without dialogue. Listen on headphones for the shift from open air to underwater at [2:10](https://youtu.be/qyRpSLv6H38?t=130). Generated effects, procedural Foley and a quiet Composer score carry the scene.
 
 ## First take
 
@@ -25,9 +31,13 @@ python3 launch.py
 
 The built-in synthesizer uses keywords, tempo and a seed to make 1–10 second mono clips at 24 kHz. It cannot interpret arbitrary descriptions or sing lyrics. The three starter sounds are synthesized in the browser.
 
+![The Create screen with the local synthesizer, duration controls and sound starters](docs/studio.png)
+
 ## First score
 
 Open [Composer](http://127.0.0.1:8765/#composer) in the same tab after entering your browser token. Choose **Lanterns at Low Tide** to edit piano, cello, strings and drums. Enter notes, connect a USB MIDI keyboard in a supported browser, or import a MIDI file. Save the arrangement as MIDI or [set up sampled playback](docs/COMPOSER.md#sampled-playback) for keyboard audio, mixdown and stem export.
+
+![Composer showing the editable piano part in an original eight-bar quartet](docs/composer.png)
 
 The default launcher uses one local owner. **Profile** links to [Studio administration](http://127.0.0.1:8765/admin/accounts) and [API keys & MCP](http://127.0.0.1:8765/integrations). Unlock either with your local browser token. These owner pages are disabled when using a custom token file with `--tokens` and `--db`.
 
